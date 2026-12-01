@@ -89,7 +89,7 @@ vagrant ssh cp-1 -c 'sudo bash /tmp/preparer-noeud.sh 10.30.0.11'
 
 Le script commence par mesurer le nœud (processeurs, mémoire, place sous `/var`) et s'arrête, sans rien installer, s'il est trop petit pour son rôle : un nom en `cp-*` réclame ce qu'exige kubeadm pour un control plane. Dans la suite du script, trois points méritent qu'on s'y arrête :
 
-- **`br_netfilter`** : sur AlmaLinux 10, ce module n'est plus livré avec le noyau de base. Il vient de `kernel-modules-extra`, et dans la version **exacte** du noyau lancé. Le script s'en occupe.
+- **`br_netfilter`** : sur AlmaLinux 10, ce module n'est plus livré avec le noyau de base. Il vient de `kernel-modules-extra`, et dans la version **exacte** du noyau lancé. Le script s'en occupe, y compris quand AlmaLinux a changé de version mineure depuis la box : le paquet du noyau de la box n'est alors plus que dans le *vault* AlmaLinux, où le script va le chercher.
 - **`SystemdCgroup = true`** : containerd et le kubelet doivent gérer les cgroups de la même façon. Un désaccord, et le control plane redémarre en boucle : c'est la panne classique des installations kubeadm.
 - **`--node-ip`** : avec deux cartes réseau, le kubelet annoncerait l'adresse de la **première**, celle de Vagrant. Sous VirtualBox, c'est la **même** sur les trois VM (`10.0.2.15`), et le cluster serait incohérent.
 
@@ -304,6 +304,12 @@ virsh -c qemu:///system vol-delete --pool default <nom affiché par la commande 
 ---
 
 ## 💡 Indices
+
+<details>
+<summary><code>preparer-noeud.sh</code> : dépôts injoignables, alors que le DNS répond</summary>
+
+`ip route show default` sur le nœud. Une seule ligne doit sortir, par la carte NAT (`via 10.0.2.2 dev eth0` sous VirtualBox). Une route `via 10.30.0.1 dev eth1` envoie Internet vers le poste, qui ne le route pas. Le `Vagrantfile` l'empêche ; sur un lab créé avec une version plus ancienne, mettez le dépôt à jour puis `vagrant provision`, depuis le dossier du lab.
+</details>
 
 <details>
 <summary><code>kubeadm init</code> s'arrête aux vérifications préalables</summary>

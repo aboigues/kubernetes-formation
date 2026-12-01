@@ -62,8 +62,17 @@ until timeout 600 dnf makecache --setopt=timeout=15 --setopt=minrate=50k --setop
     echo "Dépôts AlmaLinux injoignables depuis $(hostname -s) (3 essais, miroirs puis serveur officiel). Rien n'a été installé." >&2
     echo "   Test HTTPS : serveur officiel AlmaLinux → ${officiel:-000}, pkgs.k8s.io → ${internet:-000}   (000 = pas de réponse)" >&2
     if [ "${internet:-000}" = 000 ] && [ "${officiel:-000}" = 000 ]; then
-      echo "   → $(hostname -s) ne sort plus du tout. Vu en salle : le NAT de VirtualBox bloqué pour une seule VM." >&2
-      echo "     Depuis le dossier du lab, sur le poste : vagrant reload $(hostname -s), puis relancez ce script." >&2
+      # Vu en salle : la carte du cluster portait une route par défaut vers le
+      # poste (10.30.0.1), qui ne route rien. Le Vagrantfile l'interdit depuis.
+      carte="$(ip -o -4 addr show to "${NODE_IP}/32" | awk '{print $2; exit}')"
+      if [ -n "$carte" ] && ip -4 route show default | head -1 | grep -q " dev ${carte} "; then
+        echo "   → la route par défaut passe par ${carte}, la carte du cluster, au lieu de la carte NAT :" >&2
+        ip -4 route show default | sed 's/^/       /' >&2
+        echo "     Le lab a été créé avec un ancien Vagrantfile : mettez le dépôt à jour, puis, depuis le dossier du lab, vagrant provision $(hostname -s)." >&2
+      else
+        echo "   → $(hostname -s) ne sort plus du tout (route par défaut : $(ip -4 route show default | head -1))." >&2
+        echo "     Depuis le dossier du lab, sur le poste : vagrant reload $(hostname -s), puis relancez ce script." >&2
+      fi
       echo "     Si tous les nœuds et le poste lui-même ne sortent plus : réseau de la salle, voyez le formateur." >&2
     elif [ "${officiel:-000}" = 000 ]; then
       echo "   → Internet répond mais pas AlmaLinux : serveur ou filtrage du côté AlmaLinux, relancez plus tard ou voyez le formateur." >&2
@@ -97,7 +106,7 @@ if ! modinfo br_netfilter >/dev/null 2>&1; then
   dnf -y install "kernel-modules-extra-${noyau}" >/dev/null 2>&1 \
     || { [ -n "$mineure" ] && echo "   noyau ${noyau} absent des dépôts actuels : paquet pris dans le vault AlmaLinux ${mineure}" \
          && dnf -y install "$vault" >/dev/null; } \
-    || { echo "kernel-modules-extra-$(uname -r) introuvable (les dépôts répondent : le noyau lancé est plus ancien que ceux qu'ils proposent) : « dnf -y update kernel », redémarrez, puis relancez ce script." >&2; exit 1; }
+    || { echo "kernel-modules-extra-$(uname -r) introuvable (ni dans les dépôts ni dans le vault AlmaLinux) : « dnf -y update kernel », redémarrez, puis relancez ce script." >&2; exit 1; }
 fi
 cat >/etc/modules-load.d/k8s.conf <<EOF
 overlay
