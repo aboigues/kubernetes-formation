@@ -87,8 +87,16 @@ echo "   dépôts joignables ($(grep -q '^mirrorlist=' /etc/yum.repos.d/almalinu
 echo "== 1. Modules noyau du réseau des conteneurs"
 # Sur AlmaLinux 10, br_netfilter n'est plus livré avec le noyau de base : il
 # est dans kernel-modules-extra, qui doit correspondre EXACTEMENT au noyau lancé.
+# Quand AlmaLinux sort une version mineure (10.2 → 10.3), les dépôts ne
+# proposent plus que les paquets de la nouvelle : ceux du noyau de la box
+# (« el10_2 ») passent dans le vault, où on va les chercher sans redémarrer.
 if ! modinfo br_netfilter >/dev/null 2>&1; then
-  dnf -y install "kernel-modules-extra-$(uname -r)" >/dev/null \
+  noyau="$(uname -r)"
+  mineure="$(echo "$noyau" | sed -n 's/.*\.el\([0-9]*\)_\([0-9]*\)\..*/\1.\2/p')"
+  vault="https://vault.almalinux.org/${mineure}/BaseOS/$(uname -m)/os/Packages/kernel-modules-extra-${noyau}.rpm"
+  dnf -y install "kernel-modules-extra-${noyau}" >/dev/null 2>&1 \
+    || { [ -n "$mineure" ] && echo "   noyau ${noyau} absent des dépôts actuels : paquet pris dans le vault AlmaLinux ${mineure}" \
+         && dnf -y install "$vault" >/dev/null; } \
     || { echo "kernel-modules-extra-$(uname -r) introuvable (les dépôts répondent : le noyau lancé est plus ancien que ceux qu'ils proposent) : « dnf -y update kernel », redémarrez, puis relancez ce script." >&2; exit 1; }
 fi
 cat >/etc/modules-load.d/k8s.conf <<EOF
