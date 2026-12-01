@@ -52,15 +52,20 @@ Vagrant.configure("2") do |config|
       # (VirtualBox) : la connexion NetworkManager de cette carte recevait une
       # passerelle 10.30.0.1 (le poste, qui ne route rien) avec une métrique
       # plus forte que celle du NAT ; la VM ne sortait plus sur Internet, alors
-      # que le ping de 10.0.2.2 et le DNS répondaient.
+      # que le ping de 10.0.2.2 et le DNS répondaient. Selon l'ordre de montée
+      # des cartes, la métrique la plus forte tombe sur l'une ou l'autre : d'où
+      # une panne qui touche un nœud et pas son voisin.
+      # Le fichier .nmconnection que Vagrant dépose garde l'étiquette SELinux du
+      # répertoire temporaire, et NetworkManager ne peut plus le réécrire
+      # (« Permission denied », même en root) : restorecon d'abord.
       noeud.vm.provision "shell", inline: <<~SHELL
+        set -e
         grep -q " cp-1$" /etc/hosts || printf '%s\\n' "#{HOSTS}" >> /etc/hosts
+        restorecon -R /etc/NetworkManager/system-connections
         carte="$(ip -o -4 addr show to #{n[:ip]}/32 | awk '{print $2; exit}')"
         cnx="$(nmcli -g GENERAL.CONNECTION device show "$carte")"
-        if [ -n "$cnx" ]; then
-          nmcli connection modify "$cnx" ipv4.never-default yes ipv6.never-default yes
-          nmcli connection up "$cnx" >/dev/null
-        fi
+        nmcli connection modify "$cnx" ipv4.never-default yes ipv6.never-default yes
+        nmcli connection up "$cnx" >/dev/null
         ip route show default
       SHELL
     end
