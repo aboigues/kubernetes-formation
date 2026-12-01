@@ -47,9 +47,21 @@ Vagrant.configure("2") do |config|
         vb.memory = n[:memoire]
       end
 
-      # Seule préparation fournie : que les nœuds se connaissent par leur nom.
+      # Préparation fournie : que les nœuds se connaissent par leur nom, et que
+      # la carte du cluster ne porte jamais la route par défaut. Vu en salle
+      # (VirtualBox) : la connexion NetworkManager de cette carte recevait une
+      # passerelle 10.30.0.1 (le poste, qui ne route rien) avec une métrique
+      # plus forte que celle du NAT ; la VM ne sortait plus sur Internet, alors
+      # que le ping de 10.0.2.2 et le DNS répondaient.
       noeud.vm.provision "shell", inline: <<~SHELL
         grep -q " cp-1$" /etc/hosts || printf '%s\\n' "#{HOSTS}" >> /etc/hosts
+        carte="$(ip -o -4 addr show to #{n[:ip]}/32 | awk '{print $2; exit}')"
+        cnx="$(nmcli -g GENERAL.CONNECTION device show "$carte")"
+        if [ -n "$cnx" ]; then
+          nmcli connection modify "$cnx" ipv4.never-default yes ipv6.never-default yes
+          nmcli connection up "$cnx" >/dev/null
+        fi
+        ip route show default
       SHELL
     end
   end
