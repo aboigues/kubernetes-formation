@@ -329,7 +329,7 @@ Le Secret a changé **après** la première initialisation de la base. L'image `
 1. **Plusieurs réplicas ?** `kubectl scale statefulset db --replicas=2` : observez l'ordre de création (`db-0` d'abord, puis `db-1`) et la nouvelle PVC. Pourquoi cela ne fait-il **pas** une base répliquée ? (Il faut un opérateur, CloudNativePG par exemple.) Revenez à 1 réplica.
 2. **Une ConfigMap immuable.** Ajoutez `immutable: true` : que répond `kubectl edit` ? Pourquoi est-ce utile sur un gros cluster (indice : la charge de surveillance du kubelet) ?
 3. **Le mode `ReadWriteOncePod`.** Quelle garantie apporte-t-il de plus que `ReadWriteOnce` pour une base de données ?
-4. **Une sauvegarde planifiée.** Écrivez un CronJob (TP04) qui lance `pg_dump` contre `db` chaque nuit, avec l'image `postgres:18.6-alpine` et les identifiants du Secret. Où écrire le fichier pour qu'il survive au pod ?
+4. **Une sauvegarde planifiée.** Écrivez un CronJob (TP04) qui lance `pg_dump` contre `db` chaque nuit, avec l'image `postgres:18.7-alpine` et les identifiants du Secret. Où écrire le fichier pour qu'il survive au pod ?
 
 ---
 
