@@ -53,7 +53,7 @@ jobs:
         working-directory: apps/telemarche
         run: |
           set -euo pipefail
-          docker run --rm -v "$PWD":/src -w /src golang:1.27.3-alpine sh -c '
+          docker run --rm -v "$PWD":/src -w /src golang:1.27.5-alpine sh -c '
             test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
             go vet ./...
             go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...'
